@@ -3,16 +3,30 @@ const fmtMoney = (n) =>
     Number(n)
   );
 
+const TYPE_LABELS = {
+  apartment: "Квартира",
+  house: "Дом",
+  commercial: "Коммерция",
+};
+
 const propertiesEl = document.getElementById("properties");
 const dealsEl = document.getElementById("deals");
 const propertySelect = document.getElementById("deal-property");
 const statusEl = document.getElementById("deal-status");
+const propertiesHint = document.getElementById("properties-hint");
 const dealForm = document.getElementById("deal-form");
+
+document.getElementById("year").textContent = String(new Date().getFullYear());
 
 function showStatus(message, type = "ok") {
   statusEl.hidden = false;
   statusEl.textContent = message;
-  statusEl.className = `status ${type}`;
+  statusEl.className = `hint form-hint ${type === "error" ? "hint-error" : "hint-ok"}`;
+}
+
+function hideStatus() {
+  statusEl.hidden = true;
+  statusEl.textContent = "";
 }
 
 async function api(path, options) {
@@ -33,52 +47,83 @@ async function api(path, options) {
   return data;
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 function renderProperties(items) {
+  propertiesHint.hidden = true;
+  if (items.length === 0) {
+    propertiesEl.innerHTML = '<li><p class="empty-state">Нет опубликованных объектов</p></li>';
+    propertySelect.innerHTML = "";
+    return;
+  }
+
   propertiesEl.innerHTML = items
-    .map(
-      (p) => `
-    <article class="card">
-      <h3>${p.address}</h3>
-      <div class="meta">
-        ${p.type} · ${p.area} м² · ${fmtMoney(p.price)}<br />
-        Район: ${p.district || "—"} · Агент: ${p.agent_name}<br />
-        ${p.description || ""}
-      </div>
-      <span class="badge">${p.status}</span>
-    </article>`
-    )
+    .map((p) => {
+      const typeLabel = TYPE_LABELS[p.type] || p.type;
+      return `
+    <li>
+      <article class="feature-card">
+        <h3 class="feature-title">${escapeHtml(p.address)}</h3>
+        <p class="feature-text">${escapeHtml(p.description || "Без описания")}</p>
+        <p class="feature-meta">
+          ${escapeHtml(typeLabel)} · ${p.area} м² · ${fmtMoney(p.price)}<br />
+          Район: ${escapeHtml(p.district || "—")} · Агент: ${escapeHtml(p.agent_name)}
+        </p>
+        <span class="pill pill--published">${escapeHtml(p.status)}</span>
+      </article>
+    </li>`;
+    })
     .join("");
 
   const published = items.filter((p) => p.status === "published");
   propertySelect.innerHTML = published
-    .map((p) => `<option value="${p.id}">${p.address} — ${fmtMoney(p.price)}</option>`)
+    .map((p) => `<option value="${p.id}">${escapeHtml(p.address)} — ${fmtMoney(p.price)}</option>`)
     .join("");
 }
 
+function statusPillClass(status) {
+  if (status === "closed") return "pill pill--closed";
+  if (status === "published") return "pill pill--published";
+  return "pill";
+}
+
 function renderDeals(items) {
+  if (items.length === 0) {
+    dealsEl.innerHTML = '<li><p class="empty-state">Сделок пока нет — откройте первую выше</p></li>';
+    return;
+  }
+
   dealsEl.innerHTML = items
     .map((d) => {
       const history = (d.history || [])
-        .map((h) => `<li>${h.changed_at}: ${h.old_status || "—"} → ${h.new_status}</li>`)
+        .map((h) => `<li>${escapeHtml(h.changed_at)}: ${escapeHtml(h.old_status || "—")} → ${escapeHtml(h.new_status)}</li>`)
         .join("");
       const canAdvance = d.status !== "closed";
       return `
-      <article class="deal">
-        <div class="deal-head">
-          <div>
-            <strong>${d.client_name}</strong>
-            <div class="meta">${d.property_address}</div>
-            <div class="meta">Сумма ${fmtMoney(d.amount)} · Комиссия ${fmtMoney(d.commission)} (${d.commission_strategy})</div>
+      <li>
+        <article class="feature-card">
+          <div class="deal-card-head">
+            <div>
+              <h3 class="feature-title">${escapeHtml(d.client_name)}</h3>
+              <p class="feature-meta">${escapeHtml(d.property_address)}</p>
+              <p class="feature-meta">Сумма ${fmtMoney(d.amount)} · Комиссия ${fmtMoney(d.commission)} (${escapeHtml(d.commission_strategy)})</p>
+            </div>
+            <span class="${statusPillClass(d.status)}">${escapeHtml(d.status)}</span>
           </div>
-          <span class="status-pill ${d.status === "closed" ? "closed" : ""}">${d.status}</span>
-        </div>
-        ${
-          canAdvance
-            ? `<button type="button" class="btn small primary advance" data-id="${d.id}">Следующий статус</button>`
-            : ""
-        }
-        <ul class="history">${history}</ul>
-      </article>`;
+          ${
+            canAdvance
+              ? `<button type="button" class="btn btn-small advance" data-id="${d.id}">Следующий статус</button>`
+              : ""
+          }
+          <ul class="history">${history}</ul>
+        </article>
+      </li>`;
     })
     .join("");
 
@@ -96,6 +141,8 @@ function renderDeals(items) {
 }
 
 async function loadProperties() {
+  propertiesHint.hidden = false;
+  propertiesHint.textContent = "Загрузка каталога…";
   const data = await api("/api/properties?status=published");
   renderProperties(data);
 }
@@ -107,6 +154,7 @@ async function loadDeals() {
 
 dealForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  hideStatus();
   const form = new FormData(dealForm);
   try {
     await api("/api/deals", {
@@ -119,7 +167,7 @@ dealForm.addEventListener("submit", async (e) => {
         commission_strategy: form.get("commission_strategy"),
       }),
     });
-    showStatus("Сделка создана (Deal → RabbitMQ RPC → Property, событие deal.created в брокер)");
+    showStatus("Сделка создана через Deal Service (RabbitMQ RPC → Property)");
     dealForm.reset();
     await Promise.all([loadDeals(), loadProperties()]);
   } catch (err) {

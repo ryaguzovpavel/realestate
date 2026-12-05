@@ -3,58 +3,87 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ИС Агентства недвижимости</title>
+  <title>Агентство недвижимости — ИС</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="header">
-    <div>
-      <p class="eyebrow">Микросервисы Property + Deal</p>
-      <h1>Агентство недвижимости</h1>
-      <p class="subtitle">Каталог — Property Service; сделки — Deal Service; связь между ними через RabbitMQ (RPC + события)</p>
+  <div class="page page--app">
+    <div class="page-sticky-top">
+      <div class="top-bar">
+        <a class="logo" href="/">Perm Realty</a>
+        <nav class="toolbar" aria-label="Разделы">
+          <a class="toolbar-link is-active" href="#catalog">Каталог</a>
+          <a class="toolbar-link" href="#deals">Сделки</a>
+        </nav>
+      </div>
     </div>
-  </header>
 
-  <main class="layout">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Каталог объектов</h2>
-        <button type="button" id="refresh-properties" class="btn ghost">Обновить</button>
-      </div>
-      <div id="properties" class="cards"></div>
-    </section>
+    <main class="hero">
+      <p class="eyebrow">Микросервисная ИС</p>
+      <h1 class="title title-wide">Агентство недвижимости</h1>
+      <p class="lead">
+        Каталог объектов обслуживает Property Service, сделки — Deal Service. Между сервисами связь
+        через RabbitMQ: RPC при открытии сделки и события при публикации объектов.
+      </p>
+      <ul class="tech-tags" aria-label="Стек">
+        <li>FastAPI</li>
+        <li>PostgreSQL</li>
+        <li>RabbitMQ</li>
+        <li>Docker</li>
+        <li>Property</li>
+        <li>Deal</li>
+      </ul>
 
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Сделки</h2>
-        <button type="button" id="refresh-deals" class="btn ghost">Обновить</button>
-      </div>
-      <form id="deal-form" class="deal-form">
-        <label>
-          Объект
-          <select id="deal-property" name="property_id" required></select>
-        </label>
-        <label>
-          Клиент
-          <input id="deal-client" name="client_name" required placeholder="ФИО клиента" />
-        </label>
-        <label>
-          Сумма сделки, ₽
-          <input id="deal-amount" name="amount" type="number" min="1" step="1000" required />
-        </label>
-        <label>
-          Комиссия
-          <select id="deal-commission" name="commission_strategy">
-            <option value="percent">3% от суммы</option>
-            <option value="fixed">Фикс 50 000 ₽</option>
-          </select>
-        </label>
-        <button type="submit" class="btn primary">Открыть сделку</button>
-      </form>
-      <div id="deal-status" class="status" hidden></div>
-      <div id="deals" class="deals"></div>
-    </section>
-  </main>
+      <section id="catalog" class="section">
+        <div class="section-head">
+          <h2 class="section-title">Каталог объектов</h2>
+          <button type="button" id="refresh-properties" class="btn btn-ghost">Обновить</button>
+        </div>
+        <p id="properties-hint" class="hint" hidden>Загрузка…</p>
+        <ul id="properties" class="card-list"></ul>
+      </section>
+
+      <section id="deals" class="section">
+        <div class="section-head">
+          <h2 class="section-title">Сделки</h2>
+          <button type="button" id="refresh-deals" class="btn btn-ghost">Обновить</button>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="feature-title">Открыть сделку</h3>
+          <form id="deal-form" class="deal-form">
+            <label class="field">
+              <span class="field-label">Объект</span>
+              <select id="deal-property" class="field-input" name="property_id" required></select>
+            </label>
+            <label class="field">
+              <span class="field-label">Клиент</span>
+              <input id="deal-client" class="field-input" name="client_name" required placeholder="ФИО клиента" />
+            </label>
+            <label class="field">
+              <span class="field-label">Сумма сделки, ₽</span>
+              <input id="deal-amount" class="field-input" name="amount" type="number" min="1" step="1000" required />
+            </label>
+            <label class="field">
+              <span class="field-label">Комиссия</span>
+              <select id="deal-commission" class="field-input" name="commission_strategy">
+                <option value="percent">3% от суммы</option>
+                <option value="fixed">Фикс 50 000 ₽</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-accent btn-large">Открыть сделку</button>
+          </form>
+          <p id="deal-status" class="hint form-hint" hidden></p>
+        </div>
+
+        <ul id="deals" class="card-list deals-list"></ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>© <span id="year"></span> Perm Realty · учебный проект ИС АН</span>
+    </footer>
+  </div>
 
   <script src="app.js"></script>
 </body>
