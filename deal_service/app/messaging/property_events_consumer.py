@@ -6,9 +6,9 @@ from uuid import UUID
 import pika
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from deal_service.app.core import worker_database
 from deal_service.app.core.async_runner import run_async
 from deal_service.app.core.config import settings
-from deal_service.app.core.database import SessionLocal
 from deal_service.app.messaging.contracts import (
     EXCHANGE_EVENTS,
     QUEUE_DEAL_PROPERTY_EVENTS,
@@ -38,7 +38,8 @@ async def _upsert_from_event(db: AsyncSession, payload: dict) -> None:
 
 
 async def _process_event(payload: dict) -> None:
-    async with SessionLocal() as db:
+    assert worker_database.WorkerSessionLocal is not None
+    async with worker_database.WorkerSessionLocal() as db:
         await _upsert_from_event(db, payload)
 
 
