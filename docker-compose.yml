@@ -90,8 +90,8 @@ services:
       timeout: 5s
       retries: 10
 
-  property-service:
-    build: ./property-service
+  property_service:
+    build: ./property_service
     ports:
       - "8001:8000"
     environment:
@@ -108,8 +108,8 @@ services:
       timeout: 5s
       retries: 5
 
-  deal-service:
-    build: ./deal-service
+  deal_service:
+    build: ./deal_service
     ports:
       - "8002:8000"
     environment:
@@ -120,7 +120,7 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      property-service:
+      property_service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/openapi.json"]
@@ -128,14 +128,14 @@ services:
       timeout: 5s
       retries: 5
 
-  users-service:
-    build: ./users-service
+  users_service:
+    build: ./users_service
     ports:
       - "8005:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://users:users@users-db:5432/users
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      DEAL_SERVICE_URL: http://deal-service:8000
+      DEAL_SERVICE_URL: http://deal_service:8000
       JWT_SECRET: realestate-dev-jwt-secret-change-in-production
       ADMIN_EMAIL: admin@perm-realty.example
       ADMIN_PASSWORD: AdminPerm2025!
@@ -144,7 +144,7 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      deal-service:
+      deal_service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/openapi.json"]
@@ -152,8 +152,8 @@ services:
       timeout: 5s
       retries: 5
 
-  notification-service:
-    build: ./notification-service
+  notification_service:
+    build: ./notification_service
     ports:
       - "8004:8000"
     environment:
@@ -165,7 +165,7 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      deal-service:
+      deal_service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/openapi.json"]
@@ -173,20 +173,20 @@ services:
       timeout: 5s
       retries: 5
 
-  reporting-service:
-    build: ./reporting-service
+  reporting_service:
+    build: ./reporting_service
     ports:
       - "8003:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://reporting:reporting@reporting-db:5432/reporting
-      PROPERTY_SERVICE_URL: http://property-service:8000
-      DEAL_SERVICE_URL: http://deal-service:8000
+      PROPERTY_SERVICE_URL: http://property_service:8000
+      DEAL_SERVICE_URL: http://deal_service:8000
     depends_on:
       reporting-db:
         condition: service_healthy
-      property-service:
+      property_service:
         condition: service_healthy
-      deal-service:
+      deal_service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/openapi.json"]
@@ -199,15 +199,15 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      property-service:
+      property_service:
         condition: service_healthy
-      deal-service:
+      deal_service:
         condition: service_healthy
-      reporting-service:
+      reporting_service:
         condition: service_healthy
-      notification-service:
+      notification_service:
         condition: service_healthy
-      users-service:
+      users_service:
         condition: service_healthy
 
 volumes:

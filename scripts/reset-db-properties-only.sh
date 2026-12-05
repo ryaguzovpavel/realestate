@@ -30,7 +30,7 @@ docker compose exec -T property-db psql -U property -d property -c \
   "TRUNCATE properties RESTART IDENTITY CASCADE;"
 
 echo "→ Перезапуск Property и Users (сид объектов + админ)…"
-docker compose restart property-service users-service frontend
+docker compose restart property_service users_service frontend
 
 echo ""
 echo "Готово. В каталоге снова 5 объектов (4 published, 1 draft). Сделок и пользователей (кроме админа) нет."

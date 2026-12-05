@@ -30,7 +30,7 @@ docker compose up --build -d
 
 ## Администратор (Users Service)
 
-Создаётся при старте `users-service` (значения в `docker-compose.yml`):
+Создаётся при старте `users_service` (значения в `docker-compose.yml`):
 
 | Поле | Значение |
 |------|----------|
@@ -198,11 +198,11 @@ Deal / Property / Reporting в демо **без** JWT на API (доступ о
 ```bash
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-cd property-service && pytest -q
-cd ../deal-service && pytest -q
-cd ../reporting-service && pytest -q
-cd ../notification-service && pytest -q
-cd ../users-service && pytest -q
+cd property_service && pytest -q
+cd ../deal_service && pytest -q
+cd ../reporting_service && pytest -q
+cd ../notification_service && pytest -q
+cd ../users_service && pytest -q
 ```
 
 ---
@@ -217,4 +217,4 @@ pre-commit install   # один раз: хуки на git commit
 
 Проверка вручную: `pre-commit run --all-files` (ruff, shellcheck, trailing whitespace и др.).
 
-Переменные окружения — `*/app/core/config.py`, в Docker — `docker-compose.yml`.
+Переменные окружения — `users_service/app/core/config.py` и т.п.; в коде импорты с полным путём: `from users_service.app...`. В Docker — `docker-compose.yml`.
