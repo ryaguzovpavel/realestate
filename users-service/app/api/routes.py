@@ -1,16 +1,25 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.database import get_db
-from app.core.security import create_access_token, get_current_user, hash_password, require_roles, verify_password
-from app.messaging.contracts import ROUTING_USER_LINKED, ROUTING_USER_REGISTERED, ROUTING_USER_ROLE_CHANGED
+from app.core.security import (
+    create_access_token,
+    get_current_user,
+    hash_password,
+    require_roles,
+    verify_password,
+)
+from app.messaging.contracts import (
+    ROUTING_USER_LINKED,
+    ROUTING_USER_REGISTERED,
+    ROUTING_USER_ROLE_CHANGED,
+)
 from app.messaging.publisher import publish_event
 from app.models.user import User
 from app.schemas.user import LoginIn, RegisterIn, RoleUpdateIn, TokenOut, UserOut
 from app.services.linking import count_matching_deals
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["users"])
 

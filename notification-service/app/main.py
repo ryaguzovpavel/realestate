@@ -14,11 +14,7 @@ logging.basicConfig(level=logging.INFO)
 
 
 def _ensure_schema(sync_conn) -> None:
-    sync_conn.execute(
-        text(
-            "ALTER TABLE in_app_notifications ADD COLUMN IF NOT EXISTS recipient_user_id VARCHAR(36)"
-        )
-    )
+    sync_conn.execute(text("ALTER TABLE in_app_notifications ADD COLUMN IF NOT EXISTS recipient_user_id VARCHAR(36)"))
 
 
 @asynccontextmanager
@@ -38,8 +34,3 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(notifications_router)
-
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": settings.service_name}

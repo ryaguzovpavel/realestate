@@ -1,10 +1,13 @@
 import uuid
 
 import pytest
-from sqlalchemy import func, select
-
-from app.clients.property_client import PropertyNotFoundError, PropertyNotPublishedError, PropertyServiceUnavailableError
+from app.clients.property_client import (
+    PropertyNotFoundError,
+    PropertyNotPublishedError,
+    PropertyServiceUnavailableError,
+)
 from app.models.deal import Deal
+from sqlalchemy import func, select
 from tests.conftest import deal_payload
 
 

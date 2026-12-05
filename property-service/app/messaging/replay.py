@@ -2,13 +2,12 @@ import logging
 import threading
 import time
 
-from sqlalchemy import select
-
 from app.core.async_runner import run_async
 from app.core.database import SessionLocal
 from app.messaging.contracts import ROUTING_PROPERTY_PUBLISHED
 from app.messaging.publisher import publish_event
 from app.models.property import Property
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 

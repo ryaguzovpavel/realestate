@@ -1,10 +1,9 @@
 from typing import Any
 
 import jwt
+from app.core.config import settings
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
-from app.core.config import settings
 
 bearer = HTTPBearer(auto_error=False)
 

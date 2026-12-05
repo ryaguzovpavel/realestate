@@ -1,13 +1,12 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.database import get_db
 from app.core.security import TokenUser, get_token_user
 from app.models.notification import InAppNotification
 from app.schemas.notification import NotificationOut, UnreadCountOut
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 

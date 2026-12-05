@@ -1,6 +1,10 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from app.services.aggregations import build_agents_report, build_revenue_report, filter_deals_by_created
+from app.services.aggregations import (
+    build_agents_report,
+    build_revenue_report,
+    filter_deals_by_created,
+)
 
 
 def test_filter_deals_by_period():
@@ -8,8 +12,8 @@ def test_filter_deals_by_period():
         {"created_at": "2026-01-15T10:00:00Z"},
         {"created_at": "2026-03-01T10:00:00Z"},
     ]
-    start = datetime(2026, 2, 1, tzinfo=timezone.utc)
-    end = datetime(2026, 3, 31, 23, 59, 59, tzinfo=timezone.utc)
+    start = datetime(2026, 2, 1, tzinfo=UTC)
+    end = datetime(2026, 3, 31, 23, 59, 59, tzinfo=UTC)
     filtered = filter_deals_by_created(deals, start, end)
     assert len(filtered) == 1
     assert filtered[0]["created_at"].startswith("2026-03")

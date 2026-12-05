@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,11 +12,11 @@ from app.clients.property_client import (
     PropertyNotPublishedError,
     PropertyServiceUnavailableError,
 )
-from app.messaging.contracts import ROUTING_DEAL_CREATED, ROUTING_DEAL_STATUS_CHANGED
-from app.messaging.publisher import publish_event
 from app.core.database import get_db
 from app.domain.commission import strategy_for
 from app.domain.status import advance_status
+from app.messaging.contracts import ROUTING_DEAL_CREATED, ROUTING_DEAL_STATUS_CHANGED
+from app.messaging.publisher import publish_event
 from app.models.deal import Deal, DealHistory
 from app.schemas.deal import DealCreate, DealOut
 
@@ -118,7 +118,7 @@ async def advance_deal(deal_id: UUID, db: AsyncSession = Depends(get_db)) -> Dea
     )
     deal.status = new_status
     if new_status == "closed":
-        deal.closed_at = datetime.now(timezone.utc)
+        deal.closed_at = datetime.now(UTC)
     db.add(history)
     await db.commit()
     publish_event(

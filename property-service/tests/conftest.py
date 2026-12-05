@@ -1,11 +1,10 @@
 import pytest
+from app.api.routes import router as properties_router
+from app.core.database import Base, get_db
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
-
-from app.api.routes import router as properties_router
-from app.core.database import Base, get_db
 
 
 @pytest.fixture()

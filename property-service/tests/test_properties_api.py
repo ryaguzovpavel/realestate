@@ -1,9 +1,8 @@
 import uuid
 
 import pytest
-from sqlalchemy import func, select
-
 from app.models.property import Property
+from sqlalchemy import func, select
 
 
 def _payload(**overrides):

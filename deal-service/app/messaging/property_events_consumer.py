@@ -4,13 +4,16 @@ import threading
 from uuid import UUID
 
 import pika
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.messaging.contracts import EXCHANGE_EVENTS, QUEUE_DEAL_PROPERTY_EVENTS, ROUTING_PROPERTY_PUBLISHED
+from app.messaging.contracts import (
+    EXCHANGE_EVENTS,
+    QUEUE_DEAL_PROPERTY_EVENTS,
+    ROUTING_PROPERTY_PUBLISHED,
+)
 from app.models.property_cache import PropertyCache
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +54,11 @@ def _consume_loop() -> None:
     channel = connection.channel()
     channel.exchange_declare(exchange=EXCHANGE_EVENTS, exchange_type="topic", durable=True)
     channel.queue_declare(queue=QUEUE_DEAL_PROPERTY_EVENTS, durable=True)
-    channel.queue_bind(queue=QUEUE_DEAL_PROPERTY_EVENTS, exchange=EXCHANGE_EVENTS, routing_key=ROUTING_PROPERTY_PUBLISHED)
+    channel.queue_bind(
+        queue=QUEUE_DEAL_PROPERTY_EVENTS,
+        exchange=EXCHANGE_EVENTS,
+        routing_key=ROUTING_PROPERTY_PUBLISHED,
+    )
     channel.basic_qos(prefetch_count=1)
     channel.basic_consume(queue=QUEUE_DEAL_PROPERTY_EVENTS, on_message_callback=_on_event)
     logger.info("Deal consumer слушает события %s", ROUTING_PROPERTY_PUBLISHED)

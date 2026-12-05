@@ -1,6 +1,5 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.models.notification import InAppNotification
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def _parse_user_id(value: str | None) -> str | None:

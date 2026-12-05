@@ -17,4 +17,6 @@ class PropertyCache(Base):
     address: Mapped[str] = mapped_column(String(300))
     agent_name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(32))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

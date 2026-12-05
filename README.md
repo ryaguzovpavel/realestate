@@ -23,7 +23,7 @@
 docker compose up --build -d
 ```
 
-- Сайт: http://localhost:3000  
+- Сайт: http://localhost:3000
 - После первого старта Property Service в БД появляются **5 объектов** (сид), Users Service — **администратор** (см. ниже).
 
 ---
@@ -68,8 +68,8 @@ ID объектов смотрите в ответе `GET /api/v1/properties` (S
 
 ## JWT в Swagger
 
-1. **Users** → `POST /api/v1/auth/login`  
-   Body: `{"email":"admin@perm-realty.example","password":"AdminPerm2025!"}`  
+1. **Users** → `POST /api/v1/auth/login`
+   Body: `{"email":"admin@perm-realty.example","password":"AdminPerm2025!"}`
    Скопируйте `access_token`.
 
 2. В Swagger сервисов с защитой (**Users**, **Notification**): кнопка **Authorize** → `Bearer <токен>` (можно с префиксом `Bearer `).
@@ -211,7 +211,10 @@ cd ../users-service && pytest -q
 
 ```bash
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+pre-commit install   # один раз: хуки на git commit
 ```
+
+Проверка вручную: `pre-commit run --all-files` (ruff, shellcheck, trailing whitespace и др.).
 
 Переменные окружения — `*/app/core/config.py`, в Docker — `docker-compose.yml`.

@@ -3,7 +3,6 @@ import logging
 import threading
 
 import pika
-
 from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal

@@ -4,13 +4,12 @@ import threading
 from uuid import UUID
 
 import pika
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.messaging.contracts import QUEUE_PROPERTY_RPC
 from app.models.property import Property
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

@@ -1,5 +1,4 @@
 import pytest
-
 from app.domain.commission import strategy_for
 
 

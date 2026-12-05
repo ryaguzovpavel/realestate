@@ -1,11 +1,10 @@
 import uuid
 from datetime import datetime
 
+from app.core.database import Base
 from sqlalchemy import Boolean, DateTime, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
-
-from app.core.database import Base
 
 UserRole = str  # client | agent | manager | admin
 

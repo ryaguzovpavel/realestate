@@ -2,7 +2,6 @@ import json
 from typing import Any
 
 import pika
-
 from app.core.config import settings
 from app.messaging.contracts import EXCHANGE_EVENTS
 

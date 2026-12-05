@@ -23,8 +23,3 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(reports_router)
-
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": settings.service_name}

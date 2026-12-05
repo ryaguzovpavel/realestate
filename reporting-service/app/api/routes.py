@@ -1,15 +1,14 @@
-from datetime import date, datetime, time, timezone
-
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import UTC, date, datetime, time
 
 from app.clients.deal_client import DealClient, DealServiceError
 from app.clients.property_client import PropertyClient, PropertyServiceError
 from app.core.database import get_db
 from app.models.report_log import ReportLog
-from app.services.aggregations import build_agents_report, build_revenue_report, filter_deals_by_created
+from app.services.aggregations import (
+    build_agents_report,
+    build_revenue_report,
+    filter_deals_by_created,
+)
 from app.services.excel_builder import (
     agents_workbook,
     deals_workbook,
@@ -17,6 +16,10 @@ from app.services.excel_builder import (
     revenue_workbook,
     workbook_to_bytes,
 )
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
@@ -35,11 +38,13 @@ def _parse_date_bound(value: date | None, end_of_day: bool = False) -> datetime 
     if value is None:
         return None
     if end_of_day:
-        return datetime.combine(value, time.max, tzinfo=timezone.utc)
-    return datetime.combine(value, time.min, tzinfo=timezone.utc)
+        return datetime.combine(value, time.max, tzinfo=UTC)
+    return datetime.combine(value, time.min, tzinfo=UTC)
 
 
-async def _xlsx_file_response(workbook, filename: str, report_type: str, rows_count: int, db: AsyncSession) -> StreamingResponse:
+async def _xlsx_file_response(
+    workbook, filename: str, report_type: str, rows_count: int, db: AsyncSession
+) -> StreamingResponse:
     buffer = workbook_to_bytes(workbook)
     db.add(ReportLog(report_type=report_type, rows_count=rows_count))
     await db.commit()

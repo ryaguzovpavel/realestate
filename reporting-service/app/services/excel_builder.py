@@ -35,7 +35,7 @@ def properties_workbook(properties: list[dict]) -> Workbook:
             "Дата публикации",
         ],
     )
-    for row_idx, p in enumerate(properties, start=2):
+    for _row_idx, p in enumerate(properties, start=2):
         ws.append(
             [
                 p.get("id"),

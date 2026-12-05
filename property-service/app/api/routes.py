@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.models.property import Property
 from app.messaging.contracts import ROUTING_PROPERTY_PUBLISHED
 from app.messaging.publisher import publish_event
+from app.models.property import Property
 from app.schemas.property import PropertyCreate, PropertyOut
 
 router = APIRouter(prefix="/api/v1/properties", tags=["properties"])
@@ -66,7 +66,7 @@ async def publish_property(property_id: UUID, db: AsyncSession = Depends(get_db)
     if prop.status == "archived":
         raise HTTPException(status_code=400, detail="Архивный объект нельзя опубликовать")
     prop.status = "published"
-    prop.published_at = datetime.now(timezone.utc)
+    prop.published_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(prop)
     publish_event(

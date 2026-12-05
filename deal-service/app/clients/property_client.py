@@ -4,7 +4,6 @@ import uuid
 from uuid import UUID
 
 import pika
-
 from app.core.config import settings
 from app.messaging.contracts import QUEUE_PROPERTY_RPC
 

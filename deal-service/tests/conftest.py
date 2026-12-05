@@ -2,15 +2,16 @@ import uuid
 from unittest.mock import MagicMock
 
 import pytest
+from app.api import routes as deal_routes
+from app.api.routes import router as deals_router
+from app.clients.property_client import (
+    PropertyBrokerClient,
+)
+from app.core.database import Base, get_db
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
-
-from app.api import routes as deal_routes
-from app.clients.property_client import PropertyBrokerClient, PropertyNotFoundError, PropertyNotPublishedError, PropertyServiceUnavailableError
-from app.core.database import Base, get_db
-from app.api.routes import router as deals_router
 
 PUBLISHED_PROPERTY = {
     "id": str(uuid.uuid4()),

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +63,7 @@ async def seed_properties(db: AsyncSession) -> None:
     count = await db.scalar(select(func.count()).select_from(Property))
     if count and count > 0:
         return
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for row in SEED_ROWS:
         prop = Property(**row)
         if row["status"] == "published":

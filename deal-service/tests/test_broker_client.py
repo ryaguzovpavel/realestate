@@ -3,7 +3,6 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from app.clients.property_client import (
     PropertyBrokerClient,
     PropertyNotFoundError,
