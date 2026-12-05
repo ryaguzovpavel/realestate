@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_serializer
 class DealCreate(BaseModel):
     property_id: UUID
     client_name: str = Field(examples=["Павел Р"])
+    client_user_id: UUID | None = Field(default=None, description="ID пользователя из Users Service (клиент)")
     amount: float = Field(gt=0, examples=[6_500_000])
     commission_strategy: Literal["percent", "fixed"] = Field(
         description="percent — 3% от суммы; fixed — 50 000 ₽",
@@ -30,6 +31,7 @@ class DealOut(BaseModel):
     property_id: UUID
     property_address: str
     client_name: str
+    client_user_id: UUID | None
     agent_name: str
     status: str
     amount: float

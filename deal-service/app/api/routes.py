@@ -10,7 +10,7 @@ from app.clients.property_client import (
     PropertyNotPublishedError,
     PropertyServiceUnavailableError,
 )
-from app.messaging.contracts import ROUTING_DEAL_CREATED
+from app.messaging.contracts import ROUTING_DEAL_CREATED, ROUTING_DEAL_STATUS_CHANGED
 from app.messaging.publisher import publish_event
 from app.core.database import get_db
 from app.domain.commission import strategy_for
@@ -64,6 +64,7 @@ def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
         property_id=data.property_id,
         property_address=prop["address"],
         client_name=data.client_name.strip(),
+        client_user_id=data.client_user_id,
         agent_name=prop["agent_name"],
         amount=data.amount,
         commission=strategy.calculate(data.amount),
@@ -92,7 +93,10 @@ def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
         {
             "deal_id": str(deal.id),
             "property_id": str(deal.property_id),
+            "property_address": deal.property_address,
             "client_name": deal.client_name,
+            "client_user_id": str(deal.client_user_id) if deal.client_user_id else None,
+            "agent_name": deal.agent_name,
             "amount": float(deal.amount),
             "status": deal.status,
         },
@@ -110,9 +114,10 @@ def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    old_status = deal.status
     history = DealHistory(
         deal_id=deal.id,
-        old_status=deal.status,
+        old_status=old_status,
         new_status=new_status,
         comment="Смена статуса",
     )
@@ -121,6 +126,18 @@ def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
         deal.closed_at = datetime.now(timezone.utc)
     db.add(history)
     db.commit()
+    publish_event(
+        ROUTING_DEAL_STATUS_CHANGED,
+        {
+            "deal_id": str(deal.id),
+            "property_address": deal.property_address,
+            "client_name": deal.client_name,
+            "client_user_id": str(deal.client_user_id) if deal.client_user_id else None,
+            "agent_name": deal.agent_name,
+            "old_status": old_status,
+            "new_status": new_status,
+        },
+    )
     return (
         db.query(Deal)
         .options(joinedload(Deal.history))

@@ -1,0 +1,8 @@
+EXCHANGE_EVENTS = "realestate.events"
+QUEUE_NOTIFICATION_EVENTS = "notification.integration.events"
+ROUTING_PROPERTY_PUBLISHED = "property.published"
+ROUTING_DEAL_CREATED = "deal.created"
+ROUTING_DEAL_STATUS_CHANGED = "deal.status_changed"
+ROUTING_USER_REGISTERED = "user.registered"
+ROUTING_USER_ROLE_CHANGED = "user.role_changed"
+ROUTING_USER_LINKED = "user.linked"

@@ -1,0 +1,120 @@
+from datetime import date, datetime, time, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+
+from app.clients.deal_client import DealClient, DealServiceError
+from app.clients.property_client import PropertyClient, PropertyServiceError
+from app.core.database import get_db
+from app.models.report_log import ReportLog
+from app.services.aggregations import build_agents_report, build_revenue_report, filter_deals_by_created
+from app.services.excel_builder import (
+    agents_workbook,
+    deals_workbook,
+    properties_workbook,
+    revenue_workbook,
+    workbook_to_bytes,
+)
+
+router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
+
+property_client = PropertyClient()
+deal_client = DealClient()
+
+REPORT_CATALOG = [
+    {"id": "properties", "title": "Отчёт по объектам недвижимости", "format": "xlsx"},
+    {"id": "deals", "title": "Отчёт по сделкам", "format": "xlsx"},
+    {"id": "agents", "title": "Отчёт по агентам", "format": "xlsx"},
+    {"id": "revenue", "title": "Отчёт по выручке", "format": "xlsx"},
+]
+
+
+def _parse_date_bound(value: date | None, end_of_day: bool = False) -> datetime | None:
+    if value is None:
+        return None
+    if end_of_day:
+        return datetime.combine(value, time.max, tzinfo=timezone.utc)
+    return datetime.combine(value, time.min, tzinfo=timezone.utc)
+
+
+def _xlsx_file_response(workbook, filename: str, report_type: str, rows_count: int, db: Session) -> StreamingResponse:
+    buffer = workbook_to_bytes(workbook)
+    db.add(ReportLog(report_type=report_type, rows_count=rows_count))
+    db.commit()
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("")
+def list_reports() -> dict:
+    return {"reports": REPORT_CATALOG}
+
+
+@router.get("/logs")
+def report_logs(db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.query(ReportLog).order_by(ReportLog.generated_at.desc()).limit(50).all()
+    return [
+        {
+            "id": str(r.id),
+            "report_type": r.report_type,
+            "rows_count": r.rows_count,
+            "generated_at": r.generated_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/properties/export")
+def export_properties(db: Session = Depends(get_db)) -> StreamingResponse:
+    try:
+        properties = property_client.list_properties()
+    except PropertyServiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    wb = properties_workbook(properties)
+    return _xlsx_file_response(wb, "report_properties.xlsx", "properties", len(properties), db)
+
+
+@router.get("/deals/export")
+def export_deals(
+    date_from: date | None = Query(default=None, description="Начало периода (дата создания сделки)"),
+    date_to: date | None = Query(default=None, description="Конец периода"),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    try:
+        deals = deal_client.list_deals()
+    except DealServiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    deals = filter_deals_by_created(
+        deals,
+        _parse_date_bound(date_from, end_of_day=False),
+        _parse_date_bound(date_to, end_of_day=True),
+    )
+    wb = deals_workbook(deals)
+    return _xlsx_file_response(wb, "report_deals.xlsx", "deals", len(deals), db)
+
+
+@router.get("/agents/export")
+def export_agents(db: Session = Depends(get_db)) -> StreamingResponse:
+    try:
+        properties = property_client.list_properties()
+        deals = deal_client.list_deals()
+    except (PropertyServiceError, DealServiceError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    rows = build_agents_report(properties, deals)
+    wb = agents_workbook(rows)
+    return _xlsx_file_response(wb, "report_agents.xlsx", "agents", len(rows), db)
+
+
+@router.get("/revenue/export")
+def export_revenue(db: Session = Depends(get_db)) -> StreamingResponse:
+    try:
+        deals = deal_client.list_deals()
+    except DealServiceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    rows = build_revenue_report(deals)
+    wb = revenue_workbook(rows)
+    return _xlsx_file_response(wb, "report_revenue.xlsx", "revenue", len(rows), db)

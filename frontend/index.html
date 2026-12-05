@@ -14,7 +14,19 @@
         <nav class="toolbar" aria-label="Разделы">
           <a class="toolbar-link is-active" href="#catalog">Каталог</a>
           <a class="toolbar-link" href="#deals">Сделки</a>
+          <a class="toolbar-link" href="#reports">Отчёты</a>
+          <a class="toolbar-link" href="#notifications">Уведомления</a>
+          <a class="toolbar-link" href="#account">Аккаунт</a>
         </nav>
+        <div class="user-bar" id="user-bar-guest">
+          <button type="button" class="btn btn-ghost btn-small" id="btn-show-login">Войти</button>
+          <button type="button" class="btn btn-accent btn-small" id="btn-show-register">Регистрация</button>
+        </div>
+        <div class="user-bar" id="user-bar-auth" hidden>
+          <span id="user-greeting" class="user-greeting"></span>
+          <span id="notif-badge" class="notif-badge" hidden>0</span>
+          <button type="button" class="btn btn-ghost btn-small" id="btn-logout">Выйти</button>
+        </div>
       </div>
     </div>
 
@@ -32,7 +44,53 @@
         <li>Docker</li>
         <li>Property</li>
         <li>Deal</li>
+        <li>Reporting</li>
+        <li>Notification</li>
+        <li>Users</li>
       </ul>
+
+      <section id="account" class="section">
+        <div class="section-head">
+          <h2 class="section-title">Вход и регистрация</h2>
+        </div>
+        <p id="account-logged-in-hint" class="hint" hidden>Вы вошли в систему. Уведомления и сделки привязаны к вашему аккаунту.</p>
+        <p id="account-status" class="hint form-hint" hidden></p>
+        <div id="guest-auth-panel" class="panel-card account-grid">
+          <form id="login-form" class="deal-form">
+            <h3 class="feature-title">Войти</h3>
+            <label class="field">
+              <span class="field-label">Email</span>
+              <input class="field-input" name="email" type="email" required autocomplete="username" />
+            </label>
+            <label class="field">
+              <span class="field-label">Пароль</span>
+              <input class="field-input" name="password" type="password" required autocomplete="current-password" />
+            </label>
+            <button type="submit" class="btn btn-accent">Войти</button>
+          </form>
+          <form id="register-form" class="deal-form">
+            <h3 class="feature-title">Регистрация</h3>
+            <label class="field">
+              <span class="field-label">ФИО (как в сделках)</span>
+              <input class="field-input" name="full_name" required placeholder="Павел Р" />
+            </label>
+            <label class="field">
+              <span class="field-label">Email</span>
+              <input class="field-input" name="email" type="email" required autocomplete="email" />
+            </label>
+            <label class="field">
+              <span class="field-label">Пароль (мин. 8 символов)</span>
+              <input class="field-input" name="password" type="password" minlength="8" required autocomplete="new-password" />
+            </label>
+            <button type="submit" class="btn btn-accent">Создать аккаунт</button>
+          </form>
+        </div>
+        <div id="admin-panel" class="panel-card" hidden>
+          <h3 class="feature-title">Пользователи (администратор)</h3>
+          <p class="hint">Назначайте роль менеджера или агента зарегистрированным пользователям.</p>
+          <ul id="admin-users-list" class="notifications-list"></ul>
+        </div>
+      </section>
 
       <section id="catalog" class="section">
         <div class="section-head">
@@ -77,6 +135,46 @@
         </div>
 
         <ul id="deals" class="card-list deals-list"></ul>
+      </section>
+
+      <section id="notifications" class="section">
+        <div class="section-head">
+          <h2 class="section-title">Уведомления в приложении</h2>
+          <div class="section-actions">
+            <button type="button" id="refresh-notifications" class="btn btn-ghost">Обновить</button>
+            <button type="button" id="read-all-notifications" class="btn btn-ghost">Прочитать все</button>
+          </div>
+        </div>
+        <p class="hint">
+          После входа в аккаунт уведомления привязаны к вашему пользователю (Users Service + RabbitMQ).
+          При регистрации с ФИО, совпадающим со сделкой, приходит сообщение о связи.
+        </p>
+        <ul id="notifications-list" class="notifications-list"></ul>
+      </section>
+
+      <section id="reports" class="section">
+        <div class="section-head">
+          <h2 class="section-title">Отчётность</h2>
+        </div>
+        <p class="hint">
+          Reporting Service запрашивает данные у Property и Deal по HTTP и формирует Excel (журнал выгрузок — в своей БД).
+        </p>
+        <ul class="report-grid" id="report-links"></ul>
+        <div class="panel-card report-filters">
+          <h3 class="feature-title">Период для отчёта по сделкам</h3>
+          <div class="deal-form report-date-form">
+            <label class="field">
+              <span class="field-label">Дата с</span>
+              <input type="date" id="report-date-from" class="field-input" />
+            </label>
+            <label class="field">
+              <span class="field-label">Дата по</span>
+              <input type="date" id="report-date-to" class="field-input" />
+            </label>
+          </div>
+        </div>
+        <p id="report-logs-hint" class="hint">Последние выгрузки загружаются…</p>
+        <ul id="report-logs" class="history"></ul>
       </section>
     </main>
 

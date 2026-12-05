@@ -15,6 +15,7 @@ class Deal(Base):
     property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
     property_address: Mapped[str] = mapped_column(String(300))
     client_name: Mapped[str] = mapped_column(String(200))
+    client_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     agent_name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(32), default="new", index=True)
     amount: Mapped[float] = mapped_column(Numeric(14, 2))

@@ -42,6 +42,54 @@ services:
       timeout: 5s
       retries: 10
 
+  users-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: users
+      POSTGRES_PASSWORD: users
+      POSTGRES_DB: users
+    ports:
+      - "5438:5432"
+    volumes:
+      - users_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U users -d users"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  notification-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: notification
+      POSTGRES_DB: notification
+    ports:
+      - "5437:5432"
+    volumes:
+      - notification_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification -d notification"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  reporting-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: reporting
+      POSTGRES_PASSWORD: reporting
+      POSTGRES_DB: reporting
+    ports:
+      - "5436:5432"
+    volumes:
+      - reporting_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reporting -d reporting"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   property-service:
     build: ./property-service
     ports:
@@ -80,6 +128,72 @@ services:
       timeout: 5s
       retries: 5
 
+  users-service:
+    build: ./users-service
+    ports:
+      - "8005:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://users:users@users-db:5432/users
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DEAL_SERVICE_URL: http://deal-service:8000
+      JWT_SECRET: realestate-dev-jwt-secret-change-in-production
+      ADMIN_EMAIL: admin@perm-realty.example
+      ADMIN_PASSWORD: AdminPerm2025!
+    depends_on:
+      users-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      deal-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-service:
+    build: ./notification-service
+    ports:
+      - "8004:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://notification:notification@notification-db:5432/notification
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      JWT_SECRET: realestate-dev-jwt-secret-change-in-production
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      deal-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  reporting-service:
+    build: ./reporting-service
+    ports:
+      - "8003:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://reporting:reporting@reporting-db:5432/reporting
+      PROPERTY_SERVICE_URL: http://property-service:8000
+      DEAL_SERVICE_URL: http://deal-service:8000
+    depends_on:
+      reporting-db:
+        condition: service_healthy
+      property-service:
+        condition: service_healthy
+      deal-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   frontend:
     build: ./frontend
     ports:
@@ -89,7 +203,16 @@ services:
         condition: service_healthy
       deal-service:
         condition: service_healthy
+      reporting-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      users-service:
+        condition: service_healthy
 
 volumes:
   property_pg_data:
   deal_pg_data:
+  reporting_pg_data:
+  notification_pg_data:
+  users_pg_data:
