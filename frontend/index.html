@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ИС Агентства недвижимости</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div>
+      <p class="eyebrow">Микросервисы Property + Deal</p>
+      <h1>Агентство недвижимости</h1>
+      <p class="subtitle">Каталог — Property Service; сделки — Deal Service; связь между ними через RabbitMQ (RPC + события)</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Каталог объектов</h2>
+        <button type="button" id="refresh-properties" class="btn ghost">Обновить</button>
+      </div>
+      <div id="properties" class="cards"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Сделки</h2>
+        <button type="button" id="refresh-deals" class="btn ghost">Обновить</button>
+      </div>
+      <form id="deal-form" class="deal-form">
+        <label>
+          Объект
+          <select id="deal-property" name="property_id" required></select>
+        </label>
+        <label>
+          Клиент
+          <input id="deal-client" name="client_name" required placeholder="ФИО клиента" />
+        </label>
+        <label>
+          Сумма сделки, ₽
+          <input id="deal-amount" name="amount" type="number" min="1" step="1000" required />
+        </label>
+        <label>
+          Комиссия
+          <select id="deal-commission" name="commission_strategy">
+            <option value="percent">3% от суммы</option>
+            <option value="fixed">Фикс 50 000 ₽</option>
+          </select>
+        </label>
+        <button type="submit" class="btn primary">Открыть сделку</button>
+      </form>
+      <div id="deal-status" class="status" hidden></div>
+      <div id="deals" class="deals"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

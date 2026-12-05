@@ -1,0 +1,129 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session, joinedload
+
+from app.clients.property_client import (
+    PropertyBrokerClient,
+    PropertyNotFoundError,
+    PropertyNotPublishedError,
+    PropertyServiceUnavailableError,
+)
+from app.messaging.contracts import ROUTING_DEAL_CREATED
+from app.messaging.publisher import publish_event
+from app.core.database import get_db
+from app.domain.commission import strategy_for
+from app.domain.status import advance_status
+from app.models.deal import Deal, DealHistory
+from app.schemas.deal import DealCreate, DealOut
+
+router = APIRouter(prefix="/api/v1/deals", tags=["deals"])
+property_client = PropertyBrokerClient()
+
+
+@router.get("", response_model=list[DealOut])
+def list_deals(db: Session = Depends(get_db)) -> list[Deal]:
+    return (
+        db.query(Deal)
+        .options(joinedload(Deal.history))
+        .order_by(Deal.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/{deal_id}", response_model=DealOut)
+def get_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
+    deal = (
+        db.query(Deal)
+        .options(joinedload(Deal.history))
+        .filter(Deal.id == deal_id)
+        .first()
+    )
+    if deal is None:
+        raise HTTPException(status_code=404, detail="Сделка не найдена")
+    return deal
+
+
+@router.post("", response_model=DealOut, status_code=201)
+def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
+    try:
+        prop = property_client.get_published_property(data.property_id)
+    except PropertyNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PropertyNotPublishedError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PropertyServiceUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    try:
+        strategy = strategy_for(data.commission_strategy)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    deal = Deal(
+        property_id=data.property_id,
+        property_address=prop["address"],
+        client_name=data.client_name.strip(),
+        agent_name=prop["agent_name"],
+        amount=data.amount,
+        commission=strategy.calculate(data.amount),
+        commission_strategy=strategy.name,
+        status="new",
+    )
+    db.add(deal)
+    db.flush()
+    db.add(
+        DealHistory(
+            deal_id=deal.id,
+            old_status="",
+            new_status="new",
+            comment="Сделка создана",
+        )
+    )
+    db.commit()
+    deal = (
+        db.query(Deal)
+        .options(joinedload(Deal.history))
+        .filter(Deal.id == deal.id)
+        .one()
+    )
+    publish_event(
+        ROUTING_DEAL_CREATED,
+        {
+            "deal_id": str(deal.id),
+            "property_id": str(deal.property_id),
+            "client_name": deal.client_name,
+            "amount": float(deal.amount),
+            "status": deal.status,
+        },
+    )
+    return deal
+
+
+@router.post("/{deal_id}/advance", response_model=DealOut)
+def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
+    deal = db.get(Deal, deal_id)
+    if deal is None:
+        raise HTTPException(status_code=404, detail="Сделка не найдена")
+    try:
+        new_status = advance_status(deal.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    history = DealHistory(
+        deal_id=deal.id,
+        old_status=deal.status,
+        new_status=new_status,
+        comment="Смена статуса",
+    )
+    deal.status = new_status
+    if new_status == "closed":
+        deal.closed_at = datetime.now(timezone.utc)
+    db.add(history)
+    db.commit()
+    return (
+        db.query(Deal)
+        .options(joinedload(Deal.history))
+        .filter(Deal.id == deal.id)
+        .one()
+    )

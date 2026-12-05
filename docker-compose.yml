@@ -1,0 +1,95 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  property-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: property
+      POSTGRES_PASSWORD: property
+      POSTGRES_DB: property
+    ports:
+      - "5434:5432"
+    volumes:
+      - property_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U property -d property"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  deal-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: deal
+      POSTGRES_PASSWORD: deal
+      POSTGRES_DB: deal
+    ports:
+      - "5435:5432"
+    volumes:
+      - deal_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deal -d deal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  property-service:
+    build: ./property-service
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://property:property@property-db:5432/property
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      property-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  deal-service:
+    build: ./deal-service
+    ports:
+      - "8002:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://deal:deal@deal-db:5432/deal
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      deal-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      property-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      property-service:
+        condition: service_healthy
+      deal-service:
+        condition: service_healthy
+
+volumes:
+  property_pg_data:
+  deal_pg_data:
