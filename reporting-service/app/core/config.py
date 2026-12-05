@@ -6,7 +6,7 @@ class Settings(BaseSettings):
 
     app_name: str = "Reporting Service"
     service_name: str = "reporting-service"
-    database_url: str = "postgresql+psycopg://reporting:reporting@localhost:5436/reporting"
+    database_url: str = "postgresql+asyncpg://reporting:reporting@localhost:5436/reporting"
     property_service_url: str = "http://localhost:8001"
     deal_service_url: str = "http://localhost:8002"
 

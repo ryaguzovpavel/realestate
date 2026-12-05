@@ -4,6 +4,7 @@ import threading
 
 import pika
 
+from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.messaging.contracts import (
@@ -30,13 +31,14 @@ BINDINGS = [
 ]
 
 
+async def _process_message(routing_key: str, payload: dict) -> None:
+    async with SessionLocal() as db:
+        await dispatch_event(db, routing_key, payload)
+
+
 def _on_message(channel, method, _properties, body: bytes) -> None:
     payload = json.loads(body.decode("utf-8"))
-    db = SessionLocal()
-    try:
-        dispatch_event(db, method.routing_key, payload)
-    finally:
-        db.close()
+    run_async(_process_message(method.routing_key, payload))
     channel.basic_ack(delivery_tag=method.delivery_tag)
     logger.info("Событие %s обработано Notification Service", method.routing_key)
 

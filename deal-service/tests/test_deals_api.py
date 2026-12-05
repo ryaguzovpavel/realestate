@@ -1,5 +1,8 @@
 import uuid
 
+import pytest
+from sqlalchemy import func, select
+
 from app.clients.property_client import PropertyNotFoundError, PropertyNotPublishedError, PropertyServiceUnavailableError
 from app.models.deal import Deal
 from tests.conftest import deal_payload
@@ -11,7 +14,8 @@ def test_list_deals_empty(client):
     assert response.json() == []
 
 
-def test_create_deal_success(client, mock_property_client, db_session):
+@pytest.mark.asyncio
+async def test_create_deal_success(client, mock_property_client, db_session):
     property_id = uuid.uuid4()
     mock_property_client.get_published_property.return_value = {
         "id": str(property_id),
@@ -27,7 +31,8 @@ def test_create_deal_success(client, mock_property_client, db_session):
     assert body["commission"] == 150_000.0
     assert body["commission_strategy"] == "percent"
     assert len(body["history"]) == 1
-    assert db_session.query(Deal).count() == 1
+    count = await db_session.scalar(select(func.count()).select_from(Deal))
+    assert count == 1
 
 
 def test_create_deal_fixed_commission(client, mock_property_client):

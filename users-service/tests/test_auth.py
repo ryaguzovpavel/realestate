@@ -1,37 +1,46 @@
 from unittest.mock import patch
 
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
+from app.api.routes import router
 from app.core.config import settings
 from app.core.database import Base, get_db
-from app.main import app
+from app.services.seed import ensure_admin
 
 
-def _make_client():
-    engine = create_engine(
-        "sqlite://",
+@pytest.fixture()
+async def db_session():
+    engine = create_async_engine(
+        "sqlite+aiosqlite://",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine)
-
-    def override_get_db():
-        db = Session()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-    return TestClient(app), Session
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+    async with session_factory() as session:
+        yield session
+    await engine.dispose()
 
 
-def test_register_and_login():
-    client, _session = _make_client()
+@pytest.fixture()
+def client(db_session):
+    async def override_get_db():
+        yield db_session
+
+    test_app = FastAPI()
+    test_app.include_router(router)
+    test_app.dependency_overrides[get_db] = override_get_db
+    with TestClient(test_app) as test_client:
+        yield test_client
+    test_app.dependency_overrides.clear()
+
+
+def test_register_and_login(client):
     with patch("app.api.routes.publish_event"), patch("app.api.routes.count_matching_deals", return_value=0):
         reg = client.post(
             "/api/v1/auth/register",
@@ -50,16 +59,11 @@ def test_register_and_login():
         me = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
         assert me.status_code == 200
         assert me.json()["full_name"] == "Тестов П."
-        app.dependency_overrides.clear()
 
 
-def test_admin_can_set_manager_role():
-    from app.services.seed import ensure_admin
-
-    client, Session = _make_client()
-    db = Session()
-    ensure_admin(db)
-    db.close()
+@pytest.mark.asyncio
+async def test_admin_can_set_manager_role(client, db_session):
+    await ensure_admin(db_session)
 
     with patch("app.api.routes.publish_event"), patch("app.api.routes.count_matching_deals", return_value=0):
         client.post(
@@ -86,4 +90,3 @@ def test_admin_can_set_manager_role():
         )
     assert patch_resp.status_code == 200
     assert patch_resp.json()["role"] == "manager"
-    app.dependency_overrides.clear()

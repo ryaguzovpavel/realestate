@@ -1,12 +1,13 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.security import hash_password
 from app.models.user import User
 
 
-def ensure_admin(db: Session) -> None:
-    existing = db.query(User).filter(User.email == settings.admin_email).first()
+async def ensure_admin(db: AsyncSession) -> None:
+    existing = await db.scalar(select(User).where(User.email == settings.admin_email))
     if existing is not None:
         return
     db.add(
@@ -18,4 +19,4 @@ def ensure_admin(db: Session) -> None:
             is_active=True,
         )
     )
-    db.commit()
+    await db.commit()

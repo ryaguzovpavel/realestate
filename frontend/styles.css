@@ -60,15 +60,45 @@ body {
   padding: 0.65rem 1.25rem;
 }
 
-.account-grid {
-  display: grid;
-  gap: 1.5rem;
+[hidden] {
+  display: none !important;
 }
 
-@media (min-width: 720px) {
-  .account-grid {
+.account-layout {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .account-layout {
     grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
+}
+
+.auth-card.panel-card {
+  margin-bottom: 0;
+  height: 100%;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+}
+
+.auth-form .feature-title {
+  margin: 0 0 0.15rem;
+}
+
+.user-actions-guest,
+.user-actions-auth {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .user-greeting {
@@ -388,11 +418,11 @@ body {
 }
 
 @media (min-width: 640px) {
-  .deal-form {
+  #deal-form.deal-form {
     grid-template-columns: 1fr 1fr;
   }
 
-  .deal-form .btn-accent {
+  #deal-form.deal-form .btn-accent {
     grid-column: 1 / -1;
     justify-self: start;
   }

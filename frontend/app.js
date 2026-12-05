@@ -57,12 +57,14 @@ function authHeaders(extra = {}) {
 const accountStatusEl = document.getElementById("account-status");
 
 function showStatus(message, type = "ok") {
+  if (!statusEl) return;
   statusEl.hidden = false;
   statusEl.textContent = message;
   statusEl.className = `hint form-hint ${type === "error" ? "hint-error" : "hint-ok"}`;
 }
 
 function hideStatus() {
+  if (!statusEl) return;
   statusEl.hidden = true;
   statusEl.textContent = "";
 }
@@ -120,39 +122,46 @@ const ROLE_LABELS = {
 function refreshUserBar() {
   const user = getStoredUser();
   const token = getToken();
-  const guestBar = document.getElementById("user-bar-guest");
-  const authBar = document.getElementById("user-bar-auth");
+  const guestBar =
+    document.getElementById("user-actions-guest") || document.getElementById("user-bar-guest");
+  const authBar =
+    document.getElementById("user-actions-auth") || document.getElementById("user-bar-auth");
   const adminPanel = document.getElementById("admin-panel");
   const guestAuthPanel = document.getElementById("guest-auth-panel");
   const loggedInHint = document.getElementById("account-logged-in-hint");
+  const greeting = document.getElementById("user-greeting");
 
   if (user && token) {
-    guestBar.hidden = true;
-    authBar.hidden = false;
+    if (guestBar) guestBar.hidden = true;
+    if (authBar) authBar.hidden = false;
     if (guestAuthPanel) guestAuthPanel.hidden = true;
     if (loggedInHint) loggedInHint.hidden = false;
-    document.getElementById("user-greeting").textContent = `${user.full_name} (${ROLE_LABELS[user.role] || user.role})`;
+    if (greeting) {
+      greeting.textContent = `${user.full_name} (${ROLE_LABELS[user.role] || user.role})`;
+    }
     if (dealClientInput) {
       dealClientInput.value = user.full_name;
       dealClientInput.readOnly = user.role === "client";
     }
-    if (user.role === "admin") {
-      adminPanel.hidden = false;
-      loadAdminUsers().catch(() => {});
-    } else {
-      adminPanel.hidden = true;
+    if (adminPanel) {
+      if (user.role === "admin") {
+        adminPanel.hidden = false;
+        loadAdminUsers().catch(() => {});
+      } else {
+        adminPanel.hidden = true;
+      }
     }
   } else {
-    guestBar.hidden = false;
-    authBar.hidden = true;
-    adminPanel.hidden = true;
+    if (guestBar) guestBar.hidden = false;
+    if (authBar) authBar.hidden = true;
+    if (adminPanel) adminPanel.hidden = true;
     if (guestAuthPanel) guestAuthPanel.hidden = false;
     if (loggedInHint) loggedInHint.hidden = true;
     if (dealClientInput) dealClientInput.readOnly = false;
   }
   loadNotifications().catch(() => {
     const badge = document.getElementById("notif-badge");
-    badge.hidden = true;
+    if (badge) badge.hidden = true;
   });
 }
 
@@ -490,20 +499,23 @@ async function loadAdminUsers() {
 async function loadNotifications() {
   const listEl = document.getElementById("notifications-list");
   const badge = document.getElementById("notif-badge");
+  if (!listEl) return;
   if (!getToken()) {
     listEl.innerHTML = '<li><p class="empty-state">Войдите или зарегистрируйтесь, чтобы видеть уведомления</p></li>';
-    badge.hidden = true;
+    if (badge) badge.hidden = true;
     return;
   }
   const [items, countData] = await Promise.all([
     api("/api/notifications"),
     api("/api/notifications/unread-count"),
   ]);
-  if (countData.unread > 0) {
-    badge.hidden = false;
-    badge.textContent = String(countData.unread);
-  } else {
-    badge.hidden = true;
+  if (badge) {
+    if (countData.unread > 0) {
+      badge.hidden = false;
+      badge.textContent = String(countData.unread);
+    } else {
+      badge.hidden = true;
+    }
   }
   if (items.length === 0) {
     listEl.innerHTML = '<li><p class="empty-state">Нет уведомлений</p></li>';

@@ -2,7 +2,9 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.clients.property_client import (
     PropertyBrokerClient,
@@ -22,31 +24,29 @@ router = APIRouter(prefix="/api/v1/deals", tags=["deals"])
 property_client = PropertyBrokerClient()
 
 
-@router.get("", response_model=list[DealOut])
-def list_deals(db: Session = Depends(get_db)) -> list[Deal]:
-    return (
-        db.query(Deal)
-        .options(joinedload(Deal.history))
-        .order_by(Deal.created_at.desc())
-        .all()
-    )
-
-
-@router.get("/{deal_id}", response_model=DealOut)
-def get_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
-    deal = (
-        db.query(Deal)
-        .options(joinedload(Deal.history))
-        .filter(Deal.id == deal_id)
-        .first()
-    )
+async def _load_deal(db: AsyncSession, deal_id: UUID) -> Deal:
+    stmt = select(Deal).options(joinedload(Deal.history)).where(Deal.id == deal_id)
+    result = await db.execute(stmt)
+    deal = result.unique().scalar_one_or_none()
     if deal is None:
         raise HTTPException(status_code=404, detail="Сделка не найдена")
     return deal
 
 
+@router.get("", response_model=list[DealOut])
+async def list_deals(db: AsyncSession = Depends(get_db)) -> list[Deal]:
+    stmt = select(Deal).options(joinedload(Deal.history)).order_by(Deal.created_at.desc())
+    result = await db.execute(stmt)
+    return list(result.unique().scalars().all())
+
+
+@router.get("/{deal_id}", response_model=DealOut)
+async def get_deal(deal_id: UUID, db: AsyncSession = Depends(get_db)) -> Deal:
+    return await _load_deal(db, deal_id)
+
+
 @router.post("", response_model=DealOut, status_code=201)
-def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
+async def create_deal(data: DealCreate, db: AsyncSession = Depends(get_db)) -> Deal:
     try:
         prop = property_client.get_published_property(data.property_id)
     except PropertyNotFoundError as exc:
@@ -72,7 +72,7 @@ def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
         status="new",
     )
     db.add(deal)
-    db.flush()
+    await db.flush()
     db.add(
         DealHistory(
             deal_id=deal.id,
@@ -81,13 +81,8 @@ def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
             comment="Сделка создана",
         )
     )
-    db.commit()
-    deal = (
-        db.query(Deal)
-        .options(joinedload(Deal.history))
-        .filter(Deal.id == deal.id)
-        .one()
-    )
+    await db.commit()
+    deal = await _load_deal(db, deal.id)
     publish_event(
         ROUTING_DEAL_CREATED,
         {
@@ -105,8 +100,8 @@ def create_deal(data: DealCreate, db: Session = Depends(get_db)) -> Deal:
 
 
 @router.post("/{deal_id}/advance", response_model=DealOut)
-def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
-    deal = db.get(Deal, deal_id)
+async def advance_deal(deal_id: UUID, db: AsyncSession = Depends(get_db)) -> Deal:
+    deal = await db.get(Deal, deal_id)
     if deal is None:
         raise HTTPException(status_code=404, detail="Сделка не найдена")
     try:
@@ -125,7 +120,7 @@ def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
     if new_status == "closed":
         deal.closed_at = datetime.now(timezone.utc)
     db.add(history)
-    db.commit()
+    await db.commit()
     publish_event(
         ROUTING_DEAL_STATUS_CHANGED,
         {
@@ -138,9 +133,4 @@ def advance_deal(deal_id: UUID, db: Session = Depends(get_db)) -> Deal:
             "new_status": new_status,
         },
     )
-    return (
-        db.query(Deal)
-        .options(joinedload(Deal.history))
-        .filter(Deal.id == deal.id)
-        .one()
-    )
+    return await _load_deal(db, deal.id)

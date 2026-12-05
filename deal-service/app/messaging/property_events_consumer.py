@@ -4,8 +4,9 @@ import threading
 from uuid import UUID
 
 import pika
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.messaging.contracts import EXCHANGE_EVENTS, QUEUE_DEAL_PROPERTY_EVENTS, ROUTING_PROPERTY_PUBLISHED
@@ -14,26 +15,32 @@ from app.models.property_cache import PropertyCache
 logger = logging.getLogger(__name__)
 
 
-def _upsert_from_event(db: Session, payload: dict) -> None:
+async def _upsert_from_event(db: AsyncSession, payload: dict) -> None:
     property_id = UUID(payload["id"])
-    row = db.get(PropertyCache, property_id)
+    row = await db.get(PropertyCache, property_id)
     if row is None:
-        row = PropertyCache(property_id=property_id, address=payload["address"], agent_name=payload["agent_name"], status=payload["status"])
+        row = PropertyCache(
+            property_id=property_id,
+            address=payload["address"],
+            agent_name=payload["agent_name"],
+            status=payload["status"],
+        )
         db.add(row)
     else:
         row.address = payload["address"]
         row.agent_name = payload["agent_name"]
         row.status = payload["status"]
-    db.commit()
+    await db.commit()
+
+
+async def _process_event(payload: dict) -> None:
+    async with SessionLocal() as db:
+        await _upsert_from_event(db, payload)
 
 
 def _on_event(channel, method, _properties, body: bytes) -> None:
     payload = json.loads(body.decode("utf-8"))
-    db = SessionLocal()
-    try:
-        _upsert_from_event(db, payload)
-    finally:
-        db.close()
+    run_async(_process_event(payload))
     channel.basic_ack(delivery_tag=method.delivery_tag)
     logger.info("Обновлена проекция объекта %s из события брокера", payload.get("id"))
 

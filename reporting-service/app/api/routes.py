@@ -2,7 +2,8 @@ from datetime import date, datetime, time, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.deal_client import DealClient, DealServiceError
 from app.clients.property_client import PropertyClient, PropertyServiceError
@@ -38,10 +39,10 @@ def _parse_date_bound(value: date | None, end_of_day: bool = False) -> datetime 
     return datetime.combine(value, time.min, tzinfo=timezone.utc)
 
 
-def _xlsx_file_response(workbook, filename: str, report_type: str, rows_count: int, db: Session) -> StreamingResponse:
+async def _xlsx_file_response(workbook, filename: str, report_type: str, rows_count: int, db: AsyncSession) -> StreamingResponse:
     buffer = workbook_to_bytes(workbook)
     db.add(ReportLog(report_type=report_type, rows_count=rows_count))
-    db.commit()
+    await db.commit()
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -55,8 +56,9 @@ def list_reports() -> dict:
 
 
 @router.get("/logs")
-def report_logs(db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.query(ReportLog).order_by(ReportLog.generated_at.desc()).limit(50).all()
+async def report_logs(db: AsyncSession = Depends(get_db)) -> list[dict]:
+    result = await db.execute(select(ReportLog).order_by(ReportLog.generated_at.desc()).limit(50))
+    rows = result.scalars().all()
     return [
         {
             "id": str(r.id),
@@ -69,20 +71,20 @@ def report_logs(db: Session = Depends(get_db)) -> list[dict]:
 
 
 @router.get("/properties/export")
-def export_properties(db: Session = Depends(get_db)) -> StreamingResponse:
+async def export_properties(db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     try:
         properties = property_client.list_properties()
     except PropertyServiceError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     wb = properties_workbook(properties)
-    return _xlsx_file_response(wb, "report_properties.xlsx", "properties", len(properties), db)
+    return await _xlsx_file_response(wb, "report_properties.xlsx", "properties", len(properties), db)
 
 
 @router.get("/deals/export")
-def export_deals(
+async def export_deals(
     date_from: date | None = Query(default=None, description="Начало периода (дата создания сделки)"),
     date_to: date | None = Query(default=None, description="Конец периода"),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     try:
         deals = deal_client.list_deals()
@@ -94,11 +96,11 @@ def export_deals(
         _parse_date_bound(date_to, end_of_day=True),
     )
     wb = deals_workbook(deals)
-    return _xlsx_file_response(wb, "report_deals.xlsx", "deals", len(deals), db)
+    return await _xlsx_file_response(wb, "report_deals.xlsx", "deals", len(deals), db)
 
 
 @router.get("/agents/export")
-def export_agents(db: Session = Depends(get_db)) -> StreamingResponse:
+async def export_agents(db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     try:
         properties = property_client.list_properties()
         deals = deal_client.list_deals()
@@ -106,15 +108,15 @@ def export_agents(db: Session = Depends(get_db)) -> StreamingResponse:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     rows = build_agents_report(properties, deals)
     wb = agents_workbook(rows)
-    return _xlsx_file_response(wb, "report_agents.xlsx", "agents", len(rows), db)
+    return await _xlsx_file_response(wb, "report_agents.xlsx", "agents", len(rows), db)
 
 
 @router.get("/revenue/export")
-def export_revenue(db: Session = Depends(get_db)) -> StreamingResponse:
+async def export_revenue(db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     try:
         deals = deal_client.list_deals()
     except DealServiceError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     rows = build_revenue_report(deals)
     wb = revenue_workbook(rows)
-    return _xlsx_file_response(wb, "report_revenue.xlsx", "revenue", len(rows), db)
+    return await _xlsx_file_response(wb, "report_revenue.xlsx", "revenue", len(rows), db)

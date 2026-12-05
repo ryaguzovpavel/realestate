@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.property import Property
 
@@ -58,8 +59,9 @@ SEED_ROWS = [
 ]
 
 
-def seed_properties(db: Session) -> None:
-    if db.query(Property).count() > 0:
+async def seed_properties(db: AsyncSession) -> None:
+    count = await db.scalar(select(func.count()).select_from(Property))
+    if count and count > 0:
         return
     now = datetime.now(timezone.utc)
     for row in SEED_ROWS:
@@ -67,4 +69,4 @@ def seed_properties(db: Session) -> None:
         if row["status"] == "published":
             prop.published_at = now
         db.add(prop)
-    db.commit()
+    await db.commit()

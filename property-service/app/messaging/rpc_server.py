@@ -4,8 +4,9 @@ import threading
 from uuid import UUID
 
 import pika
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.async_runner import run_async
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.messaging.contracts import QUEUE_PROPERTY_RPC
@@ -27,12 +28,12 @@ def _property_payload(prop: Property) -> dict:
     }
 
 
-def _handle_get_property(db: Session, property_id: str) -> dict:
+async def _handle_get_property(db: AsyncSession, property_id: str) -> dict:
     try:
         pid = UUID(property_id)
     except ValueError:
         return {"status": "not_found", "message": "Некорректный UUID"}
-    prop = db.get(Property, pid)
+    prop = await db.get(Property, pid)
     if prop is None:
         return {"status": "not_found", "message": "Объект не найден"}
     if prop.status != "published":
@@ -40,17 +41,17 @@ def _handle_get_property(db: Session, property_id: str) -> dict:
     return {"status": "ok", "property": _property_payload(prop)}
 
 
+async def _process_request(payload: dict) -> dict:
+    action = payload.get("action", "get_property")
+    async with SessionLocal() as db:
+        if action == "get_property":
+            return await _handle_get_property(db, payload["property_id"])
+        return {"status": "error", "message": f"Неизвестное действие: {action}"}
+
+
 def _on_request(channel, method, properties, body: bytes) -> None:
     payload = json.loads(body.decode("utf-8"))
-    action = payload.get("action", "get_property")
-    db = SessionLocal()
-    try:
-        if action == "get_property":
-            response = _handle_get_property(db, payload["property_id"])
-        else:
-            response = {"status": "error", "message": f"Неизвестное действие: {action}"}
-    finally:
-        db.close()
+    response = run_async(_process_request(payload))
 
     channel.basic_publish(
         exchange="",

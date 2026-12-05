@@ -32,6 +32,8 @@ docker compose up --build
 
 Swagger: http://localhost:8001/docs , http://localhost:8002/docs
 
+Доступ к БД во всех сервисах — **асинхронный SQLAlchemy 2.x** (`create_async_engine`, `AsyncSession`), драйвер **asyncpg** (`postgresql+asyncpg://...`). Обработчики HTTP — `async def`; потоки RabbitMQ вызывают `asyncio.run(...)` для работы с той же async-сессией.
+
 ## Unit-тесты
 
 Без Docker и RabbitMQ: in-memory SQLite, брокер и `publish_event` замоканы.

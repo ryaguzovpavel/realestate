@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.notification import InAppNotification
 
@@ -11,7 +11,7 @@ def _parse_user_id(value: str | None) -> str | None:
 
 
 def _create(
-    db: Session,
+    db: AsyncSession,
     *,
     recipient: str,
     title: str,
@@ -38,7 +38,7 @@ def _create(
     )
 
 
-def handle_property_published(db: Session, payload: dict) -> None:
+async def handle_property_published(db: AsyncSession, payload: dict) -> None:
     agent = payload.get("agent_name", "")
     address = payload.get("address", "объект")
     _create(
@@ -52,7 +52,7 @@ def handle_property_published(db: Session, payload: dict) -> None:
     )
 
 
-def handle_deal_created(db: Session, payload: dict) -> None:
+async def handle_deal_created(db: AsyncSession, payload: dict) -> None:
     address = payload.get("property_address", "")
     deal_id = payload.get("deal_id")
     amount = payload.get("amount")
@@ -79,7 +79,7 @@ def handle_deal_created(db: Session, payload: dict) -> None:
     )
 
 
-def handle_deal_status_changed(db: Session, payload: dict) -> None:
+async def handle_deal_status_changed(db: AsyncSession, payload: dict) -> None:
     deal_id = payload.get("deal_id")
     address = payload.get("property_address", "")
     old_status = payload.get("old_status")
@@ -108,7 +108,7 @@ def handle_deal_status_changed(db: Session, payload: dict) -> None:
     )
 
 
-def handle_user_registered(db: Session, payload: dict) -> None:
+async def handle_user_registered(db: AsyncSession, payload: dict) -> None:
     user_id = _parse_user_id(payload.get("user_id"))
     full_name = payload.get("full_name", "пользователь")
     _create(
@@ -122,7 +122,7 @@ def handle_user_registered(db: Session, payload: dict) -> None:
     )
 
 
-def handle_user_role_changed(db: Session, payload: dict) -> None:
+async def handle_user_role_changed(db: AsyncSession, payload: dict) -> None:
     user_id = _parse_user_id(payload.get("user_id"))
     full_name = payload.get("full_name", "")
     new_role = payload.get("new_role", "")
@@ -139,7 +139,7 @@ def handle_user_role_changed(db: Session, payload: dict) -> None:
     )
 
 
-def handle_user_linked(db: Session, payload: dict) -> None:
+async def handle_user_linked(db: AsyncSession, payload: dict) -> None:
     user_id = _parse_user_id(payload.get("user_id"))
     full_name = payload.get("full_name", "")
     count = int(payload.get("linked_deals_count") or 0)
@@ -166,9 +166,9 @@ HANDLERS = {
 }
 
 
-def dispatch_event(db: Session, routing_key: str, payload: dict) -> None:
+async def dispatch_event(db: AsyncSession, routing_key: str, payload: dict) -> None:
     handler = HANDLERS.get(routing_key)
     if handler is None:
         return
-    handler(db, payload)
-    db.commit()
+    await handler(db, payload)
+    await db.commit()

@@ -18,14 +18,16 @@
           <a class="toolbar-link" href="#notifications">Уведомления</a>
           <a class="toolbar-link" href="#account">Аккаунт</a>
         </nav>
-        <div class="user-bar" id="user-bar-guest">
-          <button type="button" class="btn btn-ghost btn-small" id="btn-show-login">Войти</button>
-          <button type="button" class="btn btn-accent btn-small" id="btn-show-register">Регистрация</button>
-        </div>
-        <div class="user-bar" id="user-bar-auth" hidden>
-          <span id="user-greeting" class="user-greeting"></span>
-          <span id="notif-badge" class="notif-badge" hidden>0</span>
-          <button type="button" class="btn btn-ghost btn-small" id="btn-logout">Выйти</button>
+        <div class="user-bar">
+          <div id="user-actions-guest" class="user-actions-guest">
+            <button type="button" class="btn btn-ghost btn-small" id="btn-show-login">Войти</button>
+            <button type="button" class="btn btn-accent btn-small" id="btn-show-register">Регистрация</button>
+          </div>
+          <div id="user-actions-auth" class="user-actions-auth" hidden>
+            <span id="user-greeting" class="user-greeting"></span>
+            <span id="notif-badge" class="notif-badge" hidden>0</span>
+            <button type="button" class="btn btn-ghost btn-small" id="btn-logout">Выйти</button>
+          </div>
         </div>
       </div>
     </div>
@@ -55,8 +57,9 @@
         </div>
         <p id="account-logged-in-hint" class="hint" hidden>Вы вошли в систему. Уведомления и сделки привязаны к вашему аккаунту.</p>
         <p id="account-status" class="hint form-hint" hidden></p>
-        <div id="guest-auth-panel" class="panel-card account-grid">
-          <form id="login-form" class="deal-form">
+        <div id="guest-auth-panel" class="account-layout">
+          <div class="auth-card panel-card">
+          <form id="login-form" class="auth-form">
             <h3 class="feature-title">Войти</h3>
             <label class="field">
               <span class="field-label">Email</span>
@@ -68,7 +71,9 @@
             </label>
             <button type="submit" class="btn btn-accent">Войти</button>
           </form>
-          <form id="register-form" class="deal-form">
+          </div>
+          <div class="auth-card panel-card">
+          <form id="register-form" class="auth-form">
             <h3 class="feature-title">Регистрация</h3>
             <label class="field">
               <span class="field-label">ФИО (как в сделках)</span>
@@ -84,6 +89,7 @@
             </label>
             <button type="submit" class="btn btn-accent">Создать аккаунт</button>
           </form>
+          </div>
         </div>
         <div id="admin-panel" class="panel-card" hidden>
           <h3 class="feature-title">Пользователи (администратор)</h3>
@@ -183,6 +189,6 @@
     </footer>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20251205"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import create_access_token, get_current_user, hash_password, require_roles, verify_password
@@ -15,9 +16,10 @@ router = APIRouter(tags=["users"])
 
 
 @router.post("/api/v1/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(data: RegisterIn, db: Session = Depends(get_db)) -> User:
+async def register(data: RegisterIn, db: AsyncSession = Depends(get_db)) -> User:
     email = data.email.strip().lower()
-    if db.query(User).filter(User.email == email).first() is not None:
+    existing = await db.scalar(select(User).where(User.email == email))
+    if existing is not None:
         raise HTTPException(status_code=400, detail="Email уже зарегистрирован")
     user = User(
         email=email,
@@ -26,8 +28,8 @@ def register(data: RegisterIn, db: Session = Depends(get_db)) -> User:
         role="client",
     )
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
 
     publish_event(
         ROUTING_USER_REGISTERED,
@@ -54,9 +56,9 @@ def register(data: RegisterIn, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/api/v1/auth/login", response_model=TokenOut)
-def login(data: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
+async def login(data: LoginIn, db: AsyncSession = Depends(get_db)) -> TokenOut:
     email = data.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = await db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
     if not user.is_active:
@@ -66,26 +68,27 @@ def login(data: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
 
 
 @router.get("/api/v1/users/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)) -> User:
+async def me(user: User = Depends(get_current_user)) -> User:
     return user
 
 
 @router.get("/api/v1/users", response_model=list[UserOut])
-def list_users(
+async def list_users(
     _: User = Depends(require_roles("admin")),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> list[User]:
-    return db.query(User).order_by(User.created_at.desc()).limit(200).all()
+    result = await db.execute(select(User).order_by(User.created_at.desc()).limit(200))
+    return list(result.scalars().all())
 
 
 @router.patch("/api/v1/users/{user_id}/role", response_model=UserOut)
-def update_role(
+async def update_role(
     user_id: UUID,
     data: RoleUpdateIn,
     admin: User = Depends(require_roles("admin")),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> User:
-    user = db.get(User, user_id)
+    user = await db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
     if user.role == "admin":
@@ -94,8 +97,8 @@ def update_role(
     if old_role == data.role:
         return user
     user.role = data.role
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
     publish_event(
         ROUTING_USER_ROLE_CHANGED,
         {

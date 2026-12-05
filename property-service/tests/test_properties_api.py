@@ -1,5 +1,8 @@
 import uuid
 
+import pytest
+from sqlalchemy import func, select
+
 from app.models.property import Property
 
 
@@ -23,13 +26,15 @@ def test_list_properties_empty(client):
     assert response.json() == []
 
 
-def test_create_property_success(client, db_session):
+@pytest.mark.asyncio
+async def test_create_property_success(client, db_session):
     response = client.post("/api/v1/properties", json=_payload())
     assert response.status_code == 201
     body = response.json()
     assert body["status"] == "draft"
     assert body["address"].startswith("г. Пермь")
-    assert db_session.query(Property).count() == 1
+    count = await db_session.scalar(select(func.count()).select_from(Property))
+    assert count == 1
 
 
 def test_create_property_boundary_min_area_and_price(client):
@@ -68,7 +73,8 @@ def test_publish_property_success(client, db_session):
     assert response.json()["published_at"] is not None
 
 
-def test_publish_archived_property_fails(client, db_session):
+@pytest.mark.asyncio
+async def test_publish_archived_property_fails(client, db_session):
     prop = Property(
         address="архив",
         type="house",
@@ -79,8 +85,8 @@ def test_publish_archived_property_fails(client, db_session):
         district="",
     )
     db_session.add(prop)
-    db_session.commit()
-    db_session.refresh(prop)
+    await db_session.commit()
+    await db_session.refresh(prop)
 
     response = client.post(f"/api/v1/properties/{prop.id}/publish")
     assert response.status_code == 400

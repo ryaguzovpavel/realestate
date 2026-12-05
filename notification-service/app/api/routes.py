@@ -1,8 +1,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import TokenUser, get_token_user
@@ -12,13 +12,11 @@ from app.schemas.notification import NotificationOut, UnreadCountOut
 router = APIRouter(prefix="/api/v1/notifications", tags=["notifications"])
 
 
-def _user_filter(query, user: TokenUser):
+def _user_conditions(user: TokenUser):
     name = user.full_name.strip()
-    return query.filter(
-        or_(
-            InAppNotification.recipient_user_id == user.user_id,
-            InAppNotification.recipient == name,
-        )
+    return or_(
+        InAppNotification.recipient_user_id == user.user_id,
+        InAppNotification.recipient == name,
     )
 
 
@@ -29,56 +27,63 @@ def _owns_notification(row: InAppNotification, user: TokenUser) -> bool:
 
 
 @router.get("", response_model=list[NotificationOut])
-def list_notifications(
+async def list_notifications(
     user: TokenUser = Depends(get_token_user),
     unread_only: bool = Query(default=False),
     recipient: str | None = Query(default=None, deprecated=True),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> list[InAppNotification]:
-    query = _user_filter(db.query(InAppNotification), user)
+    stmt = select(InAppNotification).where(_user_conditions(user))
     if unread_only:
-        query = query.filter(InAppNotification.is_read.is_(False))
-    return query.order_by(InAppNotification.created_at.desc()).limit(100).all()
+        stmt = stmt.where(InAppNotification.is_read.is_(False))
+    stmt = stmt.order_by(InAppNotification.created_at.desc()).limit(100)
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
 
 
 @router.get("/unread-count", response_model=UnreadCountOut)
-def unread_count(
+async def unread_count(
     user: TokenUser = Depends(get_token_user),
     recipient: str | None = Query(default=None, deprecated=True),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> UnreadCountOut:
-    count = (
-        _user_filter(db.query(InAppNotification), user)
-        .filter(InAppNotification.is_read.is_(False))
-        .count()
+    stmt = (
+        select(func.count())
+        .select_from(InAppNotification)
+        .where(_user_conditions(user), InAppNotification.is_read.is_(False))
     )
+    count = await db.scalar(stmt) or 0
     return UnreadCountOut(recipient=user.full_name, unread=count)
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)
-def mark_read(
+async def mark_read(
     notification_id: UUID,
     user: TokenUser = Depends(get_token_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> InAppNotification:
-    row = db.get(InAppNotification, notification_id)
+    row = await db.get(InAppNotification, notification_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Уведомление не найдено")
     if not _owns_notification(row, user):
         raise HTTPException(status_code=403, detail="Нет доступа к уведомлению")
     row.is_read = True
-    db.commit()
-    db.refresh(row)
+    await db.commit()
+    await db.refresh(row)
     return row
 
 
 @router.post("/read-all")
-def mark_all_read(
+async def mark_all_read(
     user: TokenUser = Depends(get_token_user),
     recipient: str | None = Query(default=None, deprecated=True),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, int]:
-    q = _user_filter(db.query(InAppNotification), user).filter(InAppNotification.is_read.is_(False))
-    updated = q.update({"is_read": True})
-    db.commit()
-    return {"marked_read": updated}
+    stmt = (
+        update(InAppNotification)
+        .where(_user_conditions(user), InAppNotification.is_read.is_(False))
+        .values(is_read=True)
+    )
+    result = await db.execute(stmt)
+    await db.commit()
+    return {"marked_read": result.rowcount or 0}

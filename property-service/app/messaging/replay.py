@@ -2,6 +2,9 @@ import logging
 import threading
 import time
 
+from sqlalchemy import select
+
+from app.core.async_runner import run_async
 from app.core.database import SessionLocal
 from app.messaging.contracts import ROUTING_PROPERTY_PUBLISHED
 from app.messaging.publisher import publish_event
@@ -10,11 +13,10 @@ from app.models.property import Property
 logger = logging.getLogger(__name__)
 
 
-def _replay() -> None:
-    time.sleep(4)
-    db = SessionLocal()
-    try:
-        published = db.query(Property).filter(Property.status == "published").all()
+async def _replay_async() -> None:
+    async with SessionLocal() as db:
+        result = await db.execute(select(Property).where(Property.status == "published"))
+        published = list(result.scalars().all())
         for prop in published:
             publish_event(
                 ROUTING_PROPERTY_PUBLISHED,
@@ -28,8 +30,11 @@ def _replay() -> None:
                 },
             )
         logger.info("Переотправлено %s событий property.published для интеграции Deal", len(published))
-    finally:
-        db.close()
+
+
+def _replay() -> None:
+    time.sleep(4)
+    run_async(_replay_async())
 
 
 def start_replay_published_events_thread() -> threading.Thread:
