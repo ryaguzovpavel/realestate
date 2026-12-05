@@ -6,9 +6,9 @@ from uuid import UUID
 import pika
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from property_service.app.core import worker_database
 from property_service.app.core.async_runner import run_async
 from property_service.app.core.config import settings
-from property_service.app.core.database import SessionLocal
 from property_service.app.messaging.contracts import QUEUE_PROPERTY_RPC
 from property_service.app.models.property import Property
 
@@ -43,7 +43,8 @@ async def _handle_get_property(db: AsyncSession, property_id: str) -> dict:
 
 async def _process_request(payload: dict) -> dict:
     action = payload.get("action", "get_property")
-    async with SessionLocal() as db:
+    assert worker_database.WorkerSessionLocal is not None
+    async with worker_database.WorkerSessionLocal() as db:
         if action == "get_property":
             return await _handle_get_property(db, payload["property_id"])
         return {"status": "error", "message": f"Неизвестное действие: {action}"}

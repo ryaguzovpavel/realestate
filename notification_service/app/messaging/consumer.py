@@ -4,9 +4,9 @@ import threading
 
 import pika
 
+from notification_service.app.core import worker_database
 from notification_service.app.core.async_runner import run_async
 from notification_service.app.core.config import settings
-from notification_service.app.core.database import SessionLocal
 from notification_service.app.messaging.contracts import (
     EXCHANGE_EVENTS,
     QUEUE_NOTIFICATION_EVENTS,
@@ -32,7 +32,8 @@ BINDINGS = [
 
 
 async def _process_message(routing_key: str, payload: dict) -> None:
-    async with SessionLocal() as db:
+    assert worker_database.WorkerSessionLocal is not None
+    async with worker_database.WorkerSessionLocal() as db:
         await dispatch_event(db, routing_key, payload)
 
 

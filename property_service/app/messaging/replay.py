@@ -4,8 +4,8 @@ import time
 
 from sqlalchemy import select
 
+from property_service.app.core import worker_database
 from property_service.app.core.async_runner import run_async
-from property_service.app.core.database import SessionLocal
 from property_service.app.messaging.contracts import ROUTING_PROPERTY_PUBLISHED
 from property_service.app.messaging.publisher import publish_event
 from property_service.app.models.property import Property
@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 async def _replay_async() -> None:
-    async with SessionLocal() as db:
+    assert worker_database.WorkerSessionLocal is not None
+    async with worker_database.WorkerSessionLocal() as db:
         result = await db.execute(select(Property).where(Property.status == "published"))
         published = list(result.scalars().all())
         for prop in published:
