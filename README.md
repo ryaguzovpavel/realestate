@@ -24,20 +24,7 @@ docker compose up --build -d
 ```
 
 - Сайт: http://localhost:3000
-- После первого старта Property Service в БД появляются **5 объектов** (сид), Users Service — **администратор** (см. ниже).
-
----
-
-## Администратор (Users Service)
-
-Создаётся при старте `users_service` (значения в `docker-compose.yml`):
-
-| Поле | Значение |
-|------|----------|
-| **Email** | `admin@perm-realty.example` |
-| **Пароль** | `AdminPerm2025!` |
-
-Роль `admin`: список пользователей и назначение ролей `client` / `agent` / `manager`.
+- После первого старта Property Service в БД появляются **5 объектов** (сид).
 
 ---
 
